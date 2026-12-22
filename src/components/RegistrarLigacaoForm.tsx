@@ -102,6 +102,16 @@ const DESFECHOS: Desfecho[] = [
     confirmar: true,
   },
   {
+    valor: 'nao_roda_mais',
+    label: 'Não roda mais (bateu / parou)',
+    // 0119 — o caminhão acabou: não é alvo de ninguém. Diferente de "não é mais o
+    // dono" (o caminhão existe, o contato é que está velho) e de "outra praça".
+    efeito:
+      'Sai da fila, dos vencimentos e do envio de mensagem: o caminhão saiu de operação. Continua achável pela busca de placa, dá para desfazer na ficha, e volta sozinho se um dia aparecer uma aferição nova dele.',
+    status: 'novo',
+    confirmar: true,
+  },
+  {
     valor: 'fora_de_area',
     label: 'Caminhão roda em outra praça',
     efeito:

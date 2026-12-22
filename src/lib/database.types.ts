@@ -31,6 +31,9 @@ export type ResultadoLigacao =
   // Inmetro ainda mostra ela. Sai da fila e do WhatsApp; continua achável pela
   // busca por placa, e volta sozinho quando a importação trouxer outro documento.
   | 'dono_trocou'
+  // 0119 — o caminhão bateu / saiu de operação. Sai da fila, dos vencimentos e do
+  // WhatsApp; continua achável pela placa. Cai sozinho se aparecer aferição nova.
+  | 'nao_roda_mais'
   // Colhido na ligação: "pode me mandar no WhatsApp?". É o consentimento que
   // libera a mensagem para quem é cliente de concorrente.
   | 'autorizou_whatsapp'
@@ -98,6 +101,11 @@ export interface Caminhoneiro {
   // 0101 — informou que não é mais o dono. O cadastro é que está velho, não o lead.
   dono_trocou_em: string | null
   dono_trocou_por?: string | null
+  // 0119 — informou que o caminhão não roda mais (bateu, parou). Sai de tudo que
+  // é "a trabalhar"; desmarcar é `desmarcar_nao_roda_mais`, e cai sozinho quando
+  // aparece uma aferição com data igual ou posterior à marca.
+  nao_roda_em?: string | null
+  nao_roda_por?: string | null
   // 0105 — dados que a guia do Inmetro pede e que só estão no CRLV. Preenchidos
   // no balcão (EmitirGruModal / RegistrarAfericaoModal) ou pela importação.
   chassi?: string | null

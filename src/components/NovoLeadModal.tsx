@@ -55,6 +55,10 @@ export default function NovoLeadModal({
   const [modelo, setModelo] = useState('')
   const [rntrc, setRntrc] = useState('')
   const [renavam, setRenavam] = useState('')
+  // 22/12 — chassi no cadastro: o caminhão chega na oficina com o CRLV na mão, e
+  // sem chassi não há ponto de balcão (SBC: 215 cadastros desde novembro, 2 com chassi).
+  // Mesma regra do banco (0105): como está no CRLV, até 23 caracteres.
+  const [chassi, setChassi] = useState('')
   const [ultimaAfericao, setUltimaAfericao] = useState('')
   const [origem, setOrigem] = useState<OrigemLead>('outro')
   // Empresa com contrato. Quando o veículo pertence a uma, ele SAI da fila de
@@ -99,6 +103,10 @@ export default function NovoLeadModal({
       setError('Para registrar o Aferido, informe a placa.')
       return
     }
+    if (chassi.length > 23) {
+      setError('O chassi tem no máximo 23 caracteres — confira no CRLV.')
+      return
+    }
     setSaving(true)
     // O id nasce aqui, e não no banco: a operadora não tem permissão de LER o lead
     // recém-criado (sem data ele está fora da régua dela), então um `returning id`
@@ -115,6 +123,7 @@ export default function NovoLeadModal({
       modelo_veiculo: modelo || null,
       rntrc: rntrc || null,
       renavam: renavam || null,
+      chassi: chassi || null,
       // Aferiu AQUI: a data NÃO vai no cadastro — quem grava é o Aferido, logo
       // abaixo, junto com o posto, o histórico e o ponto. Em outro posto: data e
       // posto de concorrente, o mesmo que "Já aferiu no concorrente" na ficha.
@@ -239,6 +248,17 @@ export default function NovoLeadModal({
               <label className={labelCls}>Renavam</label>
               <input value={renavam} onChange={(e) => setRenavam(e.target.value)} className={inputCls} />
             </div>
+          </div>
+          <div>
+            <label className={labelCls}>Chassi (como está no CRLV)</label>
+            <input
+              value={chassi}
+              onChange={(e) => setChassi(e.target.value.toUpperCase().replace(/\s+/g, ''))}
+              maxLength={23}
+              className={inputCls}
+              placeholder="17 caracteres, sem espaços"
+              title="Copie do CRLV. Com CPF/CNPJ, RENAVAM e celular confirmado, o cadastro completo vale 1 ponto de balcão."
+            />
           </div>
           {/* Onde foi a última aferição — ver o comentário no topo do arquivo. */}
           <div className="rounded-xl border border-line p-3 space-y-2">

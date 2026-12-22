@@ -38,6 +38,8 @@ export const RESULTADO_LIGACAO_LABEL: Record<ResultadoLigacao, string> = {
   aferiu_fora: 'Já aferiu no concorrente',
   fora_de_area: 'Caminhão roda em outra praça',
   dono_trocou: 'Não é mais o dono do caminhão',
+  // 0119
+  nao_roda_mais: 'Não roda mais (bateu / parou)',
 }
 
 export const CANAL_CONTATO_LABEL: Record<CanalContato, string> = {

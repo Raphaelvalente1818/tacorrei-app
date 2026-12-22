@@ -307,6 +307,8 @@ export default function LeadDetail() {
   const [confirmarVoltaArea, setConfirmarVoltaArea] = useState(false)
   const [confirmarTelefone, setConfirmarTelefone] = useState(false)
   const [confirmarDono, setConfirmarDono] = useState(false)
+  // 0119 — confirmação para devolver à fila um caminhão marcado como "não roda mais".
+  const [confirmarNaoRoda, setConfirmarNaoRoda] = useState(false)
   const [showAferido, setShowAferido] = useState(false)
   const [showGru, setShowGru] = useState(false)
   // 14/09 — Quando a operadora registra "Já aferiu no concorrente", a data do lead
@@ -473,6 +475,20 @@ export default function LeadDetail() {
     carregar()
   }
 
+  // 0119 — o caminhão voltou a rodar, ou a marca foi engano: devolve para a fila.
+  async function desfazerNaoRoda(motivo: string) {
+    const { error: err } = await supabase.rpc('desmarcar_nao_roda_mais', {
+      p_lead: id,
+      p_motivo: motivo || null,
+    })
+    setConfirmarNaoRoda(false)
+    if (err) {
+      setAlerta(err.message)
+      return
+    }
+    carregar()
+  }
+
   // 14/09 — o número era bom: limpa a marca e o caminhão volta para a fila.
   // Fica em `correcoes` com o motivo, como toda correção desde a 0088.
   async function desfazerTelefoneInvalido(motivo: string) {
@@ -551,6 +567,11 @@ export default function LeadDetail() {
           ? `A ${lead.empresa.nome} está sem telefone de contato no cadastro, e o número do caminhão também não serve. Preencha o contato da empresa na aba Empresas.`
           : 'Este lead não tem um número de celular válido para envio de WhatsApp.'
       )
+      return
+    }
+    // 0119 — caminhão que não roda mais não recebe mensagem (o banco também recusa).
+    if (lead.nao_roda_em) {
+      setAlerta('Este caminhão foi marcado como "não roda mais" e por isso não recebe mensagem. Se ele voltou a rodar, use "voltar para a fila" ao lado do selo.')
       return
     }
     if (!podeReceberMensagem(lead)) {
@@ -908,6 +929,26 @@ export default function LeadDetail() {
                     onClick={() => setConfirmarDono(true)}
                     className="text-xs font-bold text-ink-4 hover:text-sky-200 underline underline-offset-2"
                     title="Foi engano, ou o dono já foi corrigido: devolver para a fila"
+                  >
+                    voltar para a fila
+                  </button>
+                </span>
+              )}
+              {/* 0119 — o caminhão acabou (bateu, parou). Selo cinza: não é alerta
+                  nem espera — é um fato. Sai da fila, dos vencimentos e do WhatsApp. */}
+              {lead.nao_roda_em && (
+                <span className="inline-flex items-center gap-2">
+                  <span
+                    className="badge bg-zinc-500/20 text-zinc-300 border-zinc-500/40"
+                    title="Sai da fila, dos vencimentos e do WhatsApp. Cai sozinho se aparecer uma aferição com data posterior à marca."
+                  >
+                    Não roda mais — desde{' '}
+                    {new Date(lead.nao_roda_em).toLocaleDateString('pt-BR')}
+                  </span>
+                  <button
+                    onClick={() => setConfirmarNaoRoda(true)}
+                    className="text-xs font-bold text-ink-4 hover:text-zinc-100 underline underline-offset-2"
+                    title="Voltou a rodar, ou foi engano: devolver para a fila"
                   >
                     voltar para a fila
                   </button>
@@ -1591,6 +1632,17 @@ export default function LeadDetail() {
           pedirMotivo
           onConfirmar={(motivo) => desfazerDonoTrocou(motivo)}
           onCancelar={() => setConfirmarDono(false)}
+        />
+      )}
+      {confirmarNaoRoda && (
+        <ConfirmarModal
+          titulo="Devolver para a fila?"
+          texto={'Este caminhão está marcado como "não roda mais" e por isso saiu da fila, dos vencimentos e do envio de mensagem.\n\nSó desfaça se ele voltou a rodar ou se a marca foi engano. (Se ele aparecer com uma aferição nova, a marca cai sozinha.)\n\nFica registrado quem desfez e por quê.'}
+          rotuloConfirmar="Voltar para a fila"
+          perigo={false}
+          pedirMotivo
+          onConfirmar={(motivo) => desfazerNaoRoda(motivo)}
+          onCancelar={() => setConfirmarNaoRoda(false)}
         />
       )}
       {confirmarTelefone && (

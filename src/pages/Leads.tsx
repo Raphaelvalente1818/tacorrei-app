@@ -16,7 +16,7 @@ type LeadNaFila = Caminhoneiro & {
   empresa_situacao?: 'contrato' | 'prospecto' | null
 }
 
-type FiltroLead = StatusLead | 'todos' | 'sem_tacografo' | 'sem_telefone' | 'fora_de_area' | 'dono_trocou'
+type FiltroLead = StatusLead | 'todos' | 'sem_tacografo' | 'sem_telefone' | 'fora_de_area' | 'dono_trocou' | 'nao_roda_mais'
 
 const FILTROS: Array<{ label: string; value: FiltroLead }> = [
   { label: 'Todos', value: 'todos' },
@@ -29,6 +29,9 @@ const FILTROS: Array<{ label: string; value: FiltroLead }> = [
   { label: 'Recusado', value: 'recusado' },
   { label: 'Sem tacógrafo', value: 'sem_tacografo' },
   { label: 'Trocou de dono', value: 'dono_trocou' },
+  // 0119 — bateu / saiu de operação. Fora de tudo que é "a trabalhar"; fica aqui
+  // para a gestão ver quantos são e desfazer se preciso.
+  { label: 'Não roda mais', value: 'nao_roda_mais' },
   // 0091 — o avesso da fila: quem não tem número para discar. Fica fora do dia a
   // dia da operadora (era isso que fazia 17 de 84 ligações darem em nada) e visível
   // para quem pode resolver: recaptura do RNTRC ou telefone da frota.
@@ -86,7 +89,7 @@ function vencimento(iso: string | null): { texto: string; classe: string } | nul
 // sempre "o vencimento ainda está longe" — e o DPE4I54 estava VENCIDO há 13 meses.
 // A frase agora é calculada do próprio lead, na mesma ordem da régua do banco:
 // sem data (sem tacógrafo) · vencido há mais que o piso · ainda longe da janela ·
-// fora de área · trocou de dono · sem telefone / telefone inválido · recusou.
+// não roda mais · fora de área · trocou de dono · sem telefone / telefone inválido · recusou.
 // Janela e piso são os da régua (45 dias / 12 meses) — iguais nas duas unidades.
 const JANELA_DIAS = 45
 const PISO_DIAS = 365
@@ -100,6 +103,7 @@ function motivoForaDaFila(l: Caminhoneiro): string {
   const dias = Math.round((venc.getTime() - hoje.getTime()) / 86400000)
   if (dias < -PISO_DIAS) return `Não aparece na lista porque venceu há ${Math.round(-dias / 30)} meses — mais que os 12 meses da régua: provavelmente vendido ou aferindo em outra praça.`
   if (dias > JANELA_DIAS) return `Não aparece na lista porque o vencimento ainda está longe (faltam ${dias} dias; a fila mostra 45).`
+  if (l.nao_roda_em) return 'Não aparece na lista porque foi marcado como "não roda mais" (bateu / saiu de operação).'
   if (l.fora_de_area_em) return 'Não aparece na lista porque foi marcado como "roda em outra praça".'
   if (l.dono_trocou_em) return 'Não aparece na lista porque o dono informou que não é mais dele — aguarda a troca de proprietário.'
   if (l.telefone_invalido_em || !l.telefone || l.telefone.replace(/\D/g, '').length < 10) return 'Não aparece na lista porque está sem telefone válido.'
@@ -154,7 +158,8 @@ export default function Leads() {
       (f.value !== 'sem_tacografo' || isAdmin) &&
       (f.value !== 'sem_telefone' || isGestao) &&
       (f.value !== 'fora_de_area' || isGestao) &&
-      (f.value !== 'dono_trocou' || isGestao),
+      (f.value !== 'dono_trocou' || isGestao) &&
+      (f.value !== 'nao_roda_mais' || isGestao),
   )
   const [leads, setLeads] = useState<LeadNaFila[]>([])
   const [loading, setLoading] = useState(true)
@@ -496,6 +501,21 @@ export default function Leads() {
         </div>
       )}
 
+      {filtro === 'nao_roda_mais' && (
+        <div className="card p-5 mb-4 border-zinc-500/40">
+          <p className="text-xs font-bold uppercase tracking-wide text-ink-4 mb-1">
+            Caminhões que saíram de operação
+          </p>
+          <p className="text-sm text-ink-6">
+            A pessoa atendeu e disse que o caminhão bateu, foi desmontado ou parou de
+            rodar. Não é alvo de ninguém: sai da fila, dos meses de vencimento e do
+            envio de mensagem. A busca por placa continua achando, e a ficha tem o
+            botão <b>voltar para a fila</b>. Se um dia aparecer uma aferição nova dele
+            (no balcão ou numa importação), a marca cai sozinha.
+          </p>
+        </div>
+      )}
+
       {filtro === 'dono_trocou' && (
         <div className="card p-5 mb-4 border-sky-500/40">
           <p className="text-xs font-bold uppercase tracking-wide text-ink-4 mb-1">
@@ -667,6 +687,14 @@ export default function Leads() {
                             title="Informou que não é mais o dono. Aguardando a troca de proprietário no cadastro."
                           >
                             trocou de dono
+                          </span>
+                        )}
+                        {lead.nao_roda_em && (
+                          <span
+                            className="badge bg-zinc-500/20 text-zinc-300 border-zinc-500/40"
+                            title={`Marcado como "não roda mais" em ${new Date(lead.nao_roda_em).toLocaleDateString('pt-BR')}. Fora da fila, dos vencimentos e do WhatsApp.`}
+                          >
+                            não roda mais
                           </span>
                         )}
                         {lead.telefone_invalido_em && (
