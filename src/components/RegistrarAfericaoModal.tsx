@@ -62,6 +62,11 @@ export default function RegistrarAfericaoModal({
   const faltando = cadastro?.faltando ?? []
   const faltaDoc = faltando.includes('CPF/CNPJ')
   const faltaChassi = faltando.includes('Chassi')
+  // 22/12 — RENAVAM também aqui: era o único item do cadastro completo que o Aferido
+  // não pedia (vem da importação, mas nem sempre com 11 dígitos), e sem ele o ponto
+  // de balcão não sai "na hora".
+  const faltaRenavam = faltando.includes('RENAVAM (11 dígitos)')
+  const [renavam, setRenavam] = useState('')
   const faltaAno = false // ano não entra na definição de completo; o GRU pede à parte
   const faltaFone = faltando.includes('Telefone confirmado')
   const [doc, setDoc] = useState('')
@@ -101,12 +106,18 @@ export default function RegistrarAfericaoModal({
     // gravada ainda: ela corrige ou apaga o campo e confirma de novo. Melhor do
     // que gravar a aferição e perder o dado que estava na mão.
     if (!outroPosto) {
-      if (doc.trim() || chassi.trim()) {
-        const { error: e1 } = await supabase.rpc('salvar_dados_gru', {
+      if (renavam.trim() && renavam.replace(/\D/g, '').length !== 11) {
+        setSaving(false)
+        setError('O RENAVAM tem 11 dígitos — confira no CRLV.')
+        return
+      }
+      if (doc.trim() || chassi.trim() || renavam.trim()) {
+        // 0122 — salvar_cadastro cobre os três (CPF/CNPJ, chassi, RENAVAM); vazio não mexe.
+        const { error: e1 } = await supabase.rpc('salvar_cadastro', {
           p_lead: caminhoneiroId,
           p_documento: doc.trim() || null,
           p_chassi: chassi.trim() || null,
-          p_ano_fabricacao: null,
+          p_renavam: renavam.trim() || null,
         })
         if (e1) {
           setSaving(false)
@@ -156,7 +167,7 @@ export default function RegistrarAfericaoModal({
     onSaved()
   }
 
-  const temFaltas = !outroPosto && (faltaDoc || faltaChassi || (faltaFone && !perguntaFone) || faltaAno)
+  const temFaltas = !outroPosto && (faltaDoc || faltaChassi || faltaRenavam || (faltaFone && !perguntaFone) || faltaAno)
   // 0114 — o cadastro perfeito no balcão vale 1 ponto quando o caminhão veio sozinho.
   // A tela não sabe se houve contato nos 45 dias (o banco decide); diz o que é verdade sempre.
   const avisoPonto = !outroPosto && (temFaltas || perguntaFone)
@@ -240,6 +251,12 @@ export default function RegistrarAfericaoModal({
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wide text-ink-4 mb-1">Chassi (como está no CRLV)</label>
                   <input value={chassi} onChange={(e) => setChassi(e.target.value.toUpperCase())} placeholder="17 caracteres" className={inputCls} autoFocus={!faltaDoc} />
+                </div>
+              )}
+              {faltaRenavam && (
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wide text-ink-4 mb-1">RENAVAM (11 dígitos, no CRLV)</label>
+                  <input value={renavam} onChange={(e) => setRenavam(e.target.value.replace(/\D/g, '').slice(0, 11))} inputMode="numeric" placeholder="11 dígitos" className={inputCls} autoFocus={!faltaDoc && !faltaChassi} />
                 </div>
               )}
               {faltaFone && !perguntaFone && (
