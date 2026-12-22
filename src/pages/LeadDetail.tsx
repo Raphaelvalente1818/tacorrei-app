@@ -333,6 +333,10 @@ export default function LeadDetail() {
   // meu", a operadora corrige aqui mesmo — e a troca vai para o histórico.
   const [editDono, setEditDono] = useState(false)
   const [donoVal, setDonoVal] = useState('')
+  // 0121 — caminhão de frota vendido: o dono novo entra com telefone, e a troca pede
+  // confirmação porque o caminhão SAI da empresa (contrato, relação mensal, telefone).
+  const [donoFone, setDonoFone] = useState('')
+  const [confirmarVenda, setConfirmarVenda] = useState(false)
   const [afericaoVal, setAfericaoVal] = useState('')
 
   // WhatsApp
@@ -426,20 +430,28 @@ export default function LeadDetail() {
   async function salvarProprietario() {
     if (!lead) return
     const novo = donoVal.trim()
-    if (!novo || novo === lead.nome) {
+    if (!novo || (novo === lead.nome && !lead.empresa)) {
       setEditDono(false)
       return
     }
+    // 0121 — numa frota, trocar o dono é vender: pede confirmação antes.
+    if (lead.empresa && !confirmarVenda) {
+      setConfirmarVenda(true)
+      return
+    }
+    const fone = donoFone.replace(/\D/g, '')
     const { error } = await supabase.rpc('atualizar_proprietario', {
       p_lead: lead.id,
       p_nome: novo,
-      p_telefone: null,
+      p_telefone: fone || null,
     })
+    setConfirmarVenda(false)
     if (error) {
       setAlerta(error.message)
       return
     }
     setEditDono(false)
+    setDonoFone('')
     carregar()
   }
 
@@ -802,6 +814,19 @@ export default function LeadDetail() {
                   }}
                   className="px-2 py-1 border border-line rounded-lg text-lg font-bold w-full max-w-md focus-ring outline-none"
                 />
+                {lead.empresa && (
+                  <input
+                    value={donoFone}
+                    onChange={(e) => setDonoFone(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') salvarProprietario()
+                      if (e.key === 'Escape') setEditDono(false)
+                    }}
+                    placeholder="Celular do dono novo"
+                    className="px-2 py-1 border border-line rounded-lg text-sm w-44 focus-ring outline-none"
+                    title="Com DDD. Se não tiver, o caminhão fica sem telefone até alguém preencher."
+                  />
+                )}
                 <button onClick={salvarProprietario} className="text-lucro hover:opacity-70" title="Salvar">
                   <Check size={18} />
                 </button>
@@ -818,11 +843,16 @@ export default function LeadDetail() {
                     setEditDono(true)
                   }}
                   className="text-ink-4 hover:text-brand"
-                  title="Trocar proprietário (o caminhão foi vendido)"
+                  title={lead.empresa ? 'O caminhão foi vendido: sai da frota e passa para o dono novo' : 'Trocar proprietário (o caminhão foi vendido)'}
                 >
                   <Pencil size={14} />
                 </button>
               </h1>
+            )}
+            {editDono && lead.empresa && (
+              <p className="text-xs text-amber-300 mb-2">
+                Vendido? Ao salvar, o caminhão sai da frota {lead.empresa.nome} e vira autônomo com o dono novo. A aferição e o histórico ficam com o caminhão.
+              </p>
             )}
 
             {/* Relação com a casa. É o que decide o canal: cliente recebe mensagem,
@@ -1632,6 +1662,16 @@ export default function LeadDetail() {
           pedirMotivo
           onConfirmar={(motivo) => desfazerDonoTrocou(motivo)}
           onCancelar={() => setConfirmarDono(false)}
+        />
+      )}
+      {confirmarVenda && lead.empresa && (
+        <ConfirmarModal
+          titulo="Tirar o caminhão da frota?"
+          texto={`O caminhão ${lead.placa_veiculo ?? ''} sai da ${lead.empresa.nome} e passa para "${donoVal.trim()}"${donoFone.trim() ? ` (${donoFone.trim()})` : ' — sem telefone do dono novo'}.\n\nA empresa continua com os outros caminhões; a aferição e o histórico ficam com o caminhão. Fica registrado no histórico de contatos.`}
+          rotuloConfirmar="Sim, foi vendido"
+          perigo
+          onConfirmar={() => salvarProprietario()}
+          onCancelar={() => setConfirmarVenda(false)}
         />
       )}
       {confirmarNaoRoda && (
