@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { X, ClipboardList } from 'lucide-react'
+import { X, ClipboardList, Phone } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { LeadComEmpresa } from '../lib/database.types'
 
@@ -13,6 +13,10 @@ import type { LeadComEmpresa } from '../lib/database.types'
 // O CPF/CNPJ NUNCA chega aqui (regra 0097): a ficha só sabe se está preenchido, pelo
 // `cadastro.faltando`. Vazio = "não mexe": o banco só grava o que vier preenchido.
 // Não pontua — o ponto de balcão é do Aferido com cadastro perfeito.
+//
+// 22/12 (Raphael): o CELULAR do dono também entra aqui, com a marcação "confirmei com o
+// dono" — é o `confirmar_telefone`, o mesmo do Aferido. Celular trocado sem confirmar
+// só atualiza o número (como o lápis da ficha).
 
 const inputCls = 'w-full px-3 py-2 border border-line rounded-xl text-sm focus-ring outline-none'
 const labelCls = 'block text-xs font-bold uppercase tracking-wide text-ink-4 mb-1'
@@ -38,6 +42,9 @@ export default function CompletarCadastroModal({
   const [endereco, setEndereco] = useState(lead.endereco ?? '')
   const [cep, setCep] = useState(lead.cep ?? '')
   const [email, setEmail] = useState(lead.email ?? '')
+  const [celular, setCelular] = useState((lead.telefone ?? '').replace(/\D/g, ''))
+  const [confirmado, setConfirmado] = useState(false)
+  const faltaConfirmar = !!lead.cadastro && lead.cadastro.faltando.includes('Telefone confirmado')
   const [saving, setSaving] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -65,7 +72,34 @@ export default function CompletarCadastroModal({
       setErro('Ano de fabricação inválido.')
       return
     }
+    const cel = celular.replace(/\D/g, '')
+    const celAtual = (lead.telefone ?? '').replace(/\D/g, '')
+    if (cel && cel.length !== 11) {
+      setErro('Celular com DDD tem 11 dígitos.')
+      return
+    }
+    if (confirmado && !cel) {
+      setErro('Para confirmar, informe o celular.')
+      return
+    }
     setSaving(true)
+    // Celular: confirmado com o dono → confirmar_telefone (grava número e marca);
+    // só trocado → atualiza o número, como o lápis da ficha.
+    if (confirmado) {
+      const { error: e1 } = await supabase.rpc('confirmar_telefone', { p_lead: lead.id, p_telefone: cel })
+      if (e1) {
+        setSaving(false)
+        setErro(e1.message)
+        return
+      }
+    } else if (cel && cel !== celAtual) {
+      const { error: e2 } = await supabase.from('caminhoneiros').update({ telefone: cel }).eq('id', lead.id)
+      if (e2) {
+        setSaving(false)
+        setErro(e2.message)
+        return
+      }
+    }
     const { error } = await supabase.rpc('salvar_cadastro', {
       p_lead: lead.id,
       p_documento: d || null,
@@ -101,8 +135,7 @@ export default function CompletarCadastroModal({
           </button>
         </div>
         <p className="text-xs text-ink-4 mb-4">
-          Copie do CRLV. O que você deixar em branco não muda. Nome e telefone são pelos lápis da ficha;
-          o “telefone confirmado” é marcado no Aferido, com o dono na frente.
+          Copie do CRLV. O que você deixar em branco não muda. O nome é pelo lápis da ficha.
         </p>
 
         {lead.cadastro && !lead.cadastro.completo && (
@@ -141,6 +174,29 @@ export default function CompletarCadastroModal({
 
         <p className="text-xs font-bold uppercase tracking-wide text-ink-4 mb-2">Proprietário</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className={labelCls}>Celular (com DDD)</label>
+            <input
+              value={celular}
+              onChange={(e) => setCelular(e.target.value.replace(/\D/g, '').slice(0, 11))}
+              inputMode="tel"
+              placeholder="11 dígitos"
+              className={inputCls}
+            />
+          </div>
+          <div className="flex items-end pb-1">
+            <label className="flex items-center gap-2 text-sm text-ink-6 cursor-pointer">
+              <input type="checkbox" checked={confirmado} onChange={(e) => setConfirmado(e.target.checked)} className="accent-brand" />
+              <span className="flex items-center gap-1.5">
+                <Phone size={14} /> Confirmei este celular com o dono
+              </span>
+            </label>
+          </div>
+          {faltaConfirmar && !confirmado && (
+            <p className="sm:col-span-2 text-xs text-ink-4 -mt-1">
+              O cadastro só fica completo com o celular confirmado na frente do dono — marque a caixa se você conferiu com ele.
+            </p>
+          )}
           <div className="sm:col-span-2">
             <label className={labelCls}>CPF ou CNPJ</label>
             <input
