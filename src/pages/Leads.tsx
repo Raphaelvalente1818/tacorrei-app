@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Search, ChevronLeft, ChevronRight, CheckCircle2, Truck, MessageCircle, Copy } from 'lucide-react'
+import { Plus, Search, ChevronLeft, ChevronRight, CheckCircle2, Truck, MessageCircle, Copy, Pencil } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth, useFiltroUnidade } from '../lib/AuthContext'
 import type { Caminhoneiro, StatusLead } from '../lib/database.types'
@@ -574,21 +574,39 @@ export default function Leads() {
               <p className="text-xs text-ink-4 mt-1">
                 {foraDaJanela.empresa_nome
                   ? 'Este caminhão pertence a uma empresa com contrato — o motorista pode ser qualquer um. Registre a aferição por aqui que o vencimento dela já se atualiza sozinho na próxima relação mensal.'
-                  : `${motivoForaDaFila(foraDaJanela)} Se ele veio aferir agora, registre por aqui — não crie um lead novo, senão a placa fica duplicada.`}
+                  : `${motivoForaDaFila(foraDaJanela)} Se ele veio aferir agora, registre por aqui — não crie um lead novo, senão a placa fica duplicada. Para corrigir o cadastro (telefone, chassi, dono), abra a ficha.`}
               </p>
             </div>
-            {placaAferida ? (
-              <span className="flex items-center gap-1.5 text-sm font-bold text-lucro shrink-0">
-                <CheckCircle2 size={16} /> Registrado
-              </span>
-            ) : (
+            <div className="flex items-center gap-2 shrink-0">
+              {/* 0120 — achar pela placa completa concede um passe de algumas horas: a
+                  ficha abre mesmo fora da régua, e dá para corrigir o cadastro ali. */}
               <button
-                onClick={() => setPlacaAferir(foraDaJanela.id)}
-                className="flex items-center gap-1.5 bg-brand text-[#04120a] text-sm font-bold px-3.5 py-2 rounded-xl hover:bg-brand-d transition-colors shrink-0"
+                onClick={() => {
+                  try {
+                    sessionStorage.setItem(LS_ULTIMO_LEAD, foraDaJanela.id)
+                  } catch {
+                    // ignora
+                  }
+                  navigate(`/leads/${foraDaJanela.id}`)
+                }}
+                className="flex items-center gap-1.5 border border-line bg-card text-ink-6 text-sm font-bold px-3.5 py-2 rounded-xl hover:bg-white/5 transition-colors"
+                title="Abrir a ficha para corrigir o cadastro, registrar contato ou emitir a guia"
               >
-                <CheckCircle2 size={16} /> Aferido
+                <Pencil size={15} /> Abrir ficha
               </button>
-            )}
+              {placaAferida ? (
+                <span className="flex items-center gap-1.5 text-sm font-bold text-lucro">
+                  <CheckCircle2 size={16} /> Registrado
+                </span>
+              ) : (
+                <button
+                  onClick={() => setPlacaAferir(foraDaJanela.id)}
+                  className="flex items-center gap-1.5 bg-brand text-[#04120a] text-sm font-bold px-3.5 py-2 rounded-xl hover:bg-brand-d transition-colors"
+                >
+                  <CheckCircle2 size={16} /> Aferido
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
