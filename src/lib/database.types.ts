@@ -110,6 +110,10 @@ export interface Caminhoneiro {
   // no balcão (EmitirGruModal / RegistrarAfericaoModal) ou pela importação.
   chassi?: string | null
   ano_fabricacao?: number | null
+  // 0122 — endereço do dono (CRLV); editáveis pelo "completar cadastro" da ficha.
+  endereco?: string | null
+  cep?: string | null
+  email?: string | null
   renavam: string | null
   // 0112 — "é este mesmo o número do dono?", confirmado com ele na frente. Cai
   // sozinho se o telefone mudar por importação.

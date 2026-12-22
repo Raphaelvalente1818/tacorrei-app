@@ -23,6 +23,7 @@ import AgendarAfericaoModal from '../components/AgendarAfericaoModal'
 import RegistrarAfericaoModal from '../components/RegistrarAfericaoModal'
 import ConfirmarModal from '../components/ConfirmarModal'
 import EmitirGruModal from '../components/EmitirGruModal'
+import CompletarCadastroModal from '../components/CompletarCadastroModal'
 
 const VALIDADE_ANOS = 2
 
@@ -311,6 +312,8 @@ export default function LeadDetail() {
   const [confirmarNaoRoda, setConfirmarNaoRoda] = useState(false)
   const [showAferido, setShowAferido] = useState(false)
   const [showGru, setShowGru] = useState(false)
+  // 0122 — completar o cadastro (caminhão e proprietário) pela ficha.
+  const [showCadastro, setShowCadastro] = useState(false)
   // 14/09 — Quando a operadora registra "Já aferiu no concorrente", a data do lead
   // pula dois anos para a frente e ele sai da régua DELA na mesma hora. O recarregar
   // vinha vazio e a tela virava "Lead não encontrado" — parecia que o app tinha comido
@@ -909,18 +912,28 @@ export default function LeadDetail() {
               )}
               {/* 0112 — o cadastro deste caminhão, na definição única do banco.
                   Visível sempre, para ela ver ANTES de ligar o que vale perguntar.
-                  Não é botão: o lugar de completar é o balcão (modal do Aferido) e
-                  o "Emitir GRU". Não pontua — aparece na Meta, por quem marcou. */}
+                  0122 — ganhou o "completar": com a ficha alcançável pela placa (0120),
+                  é aqui que o caminhão do balcão se completa (CRLV na mão). Não pontua —
+                  o ponto de balcão continua sendo do Aferido com cadastro perfeito. */}
               {lead.cadastro && (
-                lead.cadastro.completo ? (
-                  <span className="badge bg-emerald-500/15 text-emerald-300 border-emerald-500/30" title="CPF/CNPJ, chassi, placa, RENAVAM e telefone confirmado com o dono">
-                    Cadastro completo
-                  </span>
-                ) : (
-                  <span className="badge bg-slate-500/15 text-slate-400 border-slate-500/30" title="O que falta se completa no balcão, na hora de registrar a aferição">
-                    Cadastro: falta {lead.cadastro.faltando.join(', ')}
-                  </span>
-                )
+                <span className="inline-flex items-center gap-2">
+                  {lead.cadastro.completo ? (
+                    <span className="badge bg-emerald-500/15 text-emerald-300 border-emerald-500/30" title="CPF/CNPJ, chassi, placa, RENAVAM e telefone confirmado com o dono">
+                      Cadastro completo
+                    </span>
+                  ) : (
+                    <span className="badge bg-slate-500/15 text-slate-400 border-slate-500/30" title="CPF/CNPJ, chassi, RENAVAM e ano vêm do CRLV; o telefone confirmado é marcado no Aferido">
+                      Cadastro: falta {lead.cadastro.faltando.join(', ')}
+                    </span>
+                  )}
+                  <button
+                    onClick={() => setShowCadastro(true)}
+                    className="text-xs font-bold text-ink-4 hover:text-brand underline underline-offset-2"
+                    title="Preencher RENAVAM, chassi, ano, modelo, RNTRC, CPF/CNPJ, endereço e e-mail"
+                  >
+                    {lead.cadastro.completo ? 'editar cadastro' : 'completar cadastro'}
+                  </button>
+                </span>
               )}
               {/* 0095 — este caminhão roda e afere em outra praça. Sai da fila, mas o
                   selo fica à vista com o desfazer do lado: se marcarem errado, quem
@@ -1600,6 +1613,13 @@ export default function LeadDetail() {
             setShowAferido(false)
             carregar()
           }}
+        />
+      )}
+      {showCadastro && (
+        <CompletarCadastroModal
+          lead={lead}
+          onClose={() => setShowCadastro(false)}
+          onSaved={() => carregar()}
         />
       )}
       {showGru && (
